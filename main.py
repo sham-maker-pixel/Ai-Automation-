@@ -70,7 +70,7 @@ def redact_secrets(text: str) -> str:
     text = re.sub(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", "[REDACTED_EMAIL]", text)
     return text[:4000]
 
-# 3. Upgraded Pure-Python Deep Website Health & SEO Audit (0 AI Tokens)
+# 3. Pure-Python Deep Website Health & SEO Audit (0 AI Tokens)
 async def audit_website(url: str) -> dict:
     if not is_safe_public_url(url):
         return {"error": "Invalid or private URL blocked for security."}
@@ -130,7 +130,7 @@ async def audit_website(url: str) -> dict:
         except Exception as e:
             return {"error": f"Site unreachable: {str(e)}"}
 
-# 4. Read-Only Public GitHub Commits + Repo Metadata Fetcher (0 AI Tokens)
+# 4. Read-Only Public GitHub Commits Fetcher (0 AI Tokens)
 async def fetch_github_context(repo: str) -> dict:
     clean_repo = repo.replace("https://github.com", "").strip("/")
     commits_url = f"https://github.com{clean_repo}/commits?per_page=5"
