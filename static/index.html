@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d14">
+  <title>Ship-to-Everywhere — Launch Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: {
+      ink: "#090d14", panel: "#111722", line: "#222c3a", mint: "#9ff5cb",
+      muted: "#8794a7", blueglow: "#8bb8ff"
+    }}}};
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    body { background: radial-gradient(ellipse at 75% -10%, #192947 0, transparent 37%), #090d14; }
+    .glass { background: rgba(17, 23, 34, .82); backdrop-filter: blur(16px); }
+    .draft-card { transition: border-color .2s, box-shadow .2s, background .2s; }
+    .draft-card.approved { border-color: rgba(109, 231, 167, .75); box-shadow: 0 0 0 1px rgba(109,231,167,.15), 0 10px 38px rgba(44,190,115,.07); }
+    textarea { resize: vertical; }
+    input:focus, textarea:focus { outline: none; border-color: #7a9ef2 !important; box-shadow: 0 0 0 3px rgba(122,158,242,.12); }
+    .check-row:has(input:checked) { opacity: .48; }
+    .tab-button[aria-selected="true"] { color: #dce8ff; border-color: #9ff5cb; background: rgba(159,245,203,.08); }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100 antialiased">
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-7 lg:py-12">
+    <header class="mb-9 flex flex-col gap-6 border-b border-line/80 pb-7 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-mint/20 bg-mint/[.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.18em] text-mint">
+          <span class="h-1.5 w-1.5 rounded-full bg-mint shadow-[0_0_9px_#9ff5cb]"></span> Launch desk · zero storage
+        </div>
+        <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Ship-to-Everywhere<span class="text-mint">.</span></h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-muted">One change in. A site health check and launch-ready drafts out. Nothing is saved after your run.</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-muted">
+        <span class="rounded-md border border-line bg-panel px-2.5 py-1.5">GITHUB DIFF</span><span class="text-slate-600">→</span>
+        <span class="rounded-md border border-line bg-panel px-2.5 py-1.5">SITE AUDIT</span><span class="text-slate-600">→</span>
+        <span class="rounded-md border border-line bg-panel px-2.5 py-1.5">DRAFTS</span>
+      </div>
+    </header>
+
+    <div class="grid gap-6 lg:grid-cols-[minmax(300px,.8fr)_minmax(0,1.5fr)]">
+      <section class="glass h-fit rounded-2xl border border-line p-5 shadow-2xl sm:p-6">
+        <div class="mb-5 flex items-start justify-between gap-4">
+          <div><p class="text-xs font-semibold uppercase tracking-[.16em] text-blueglow">01 / Inputs</p><h2 class="mt-1 text-lg font-semibold">Your launch context</h2></div>
+          <button id="demo-button" type="button" class="whitespace-nowrap rounded-lg border border-line px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">Try demo input</button>
+        </div>
+        <form id="launch-form" class="space-y-4">
+          <label class="block">
+            <span class="mb-1.5 block text-xs font-medium text-slate-300">GitHub commit or pull request URL <span class="text-slate-500">(optional with raw notes)</span></span>
+            <input id="github-url" type="url" autocomplete="url" placeholder="https://github.com/owner/repo/commit/…" class="w-full rounded-lg border border-line bg-ink/70 px-3.5 py-3 text-sm text-slate-100 placeholder:text-slate-600">
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-xs font-medium text-slate-300">Or paste raw diff / release notes</span>
+            <textarea id="raw-diff" rows="4" maxlength="30000" placeholder="Useful for private repositories, or as a fallback if GitHub access fails…" class="w-full rounded-lg border border-line bg-ink/70 px-3.5 py-3 text-sm leading-5 text-slate-100 placeholder:text-slate-600"></textarea>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-xs font-medium text-slate-300">Live website URL <span class="text-mint">*</span></span>
+            <input id="live-url" type="url" required autocomplete="url" placeholder="https://yourproduct.com" class="w-full rounded-lg border border-line bg-ink/70 px-3.5 py-3 text-sm text-slate-100 placeholder:text-slate-600">
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-xs font-medium text-slate-300">Founder voice / product context <span class="text-slate-500">(optional)</span></span>
+            <input id="founder-context" type="text" maxlength="1000" placeholder="B2B SaaS for solo devs, direct technical tone…" class="w-full rounded-lg border border-line bg-ink/70 px-3.5 py-3 text-sm text-slate-100 placeholder:text-slate-600">
+          </label>
+          <details class="group rounded-xl border border-line bg-ink/40 px-3.5 py-3">
+            <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-slate-300">
+              <span>API Key Override <span class="font-normal text-slate-500">· optional</span></span><span class="text-slate-500 transition group-open:rotate-180">⌄</span>
+            </summary>
+            <p class="mb-2 mt-3 text-xs leading-5 text-muted">Overrides the server key for this browser tab only. The key is sent in the request header and stored in session storage.</p>
+            <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" class="w-full rounded-lg border border-line bg-ink/70 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-600">
+          </details>
+          <button id="run-button" type="submit" class="group flex w-full items-center justify-center gap-2 rounded-xl bg-mint px-4 py-3.5 text-sm font-bold text-ink transition hover:bg-[#bdffdc] disabled:cursor-not-allowed disabled:opacity-55">
+            <span id="run-button-label">Run Launch Control</span><span aria-hidden="true">↗</span>
+          </button>
+        </form>
+        <div id="loading" class="mt-4 hidden rounded-xl border border-line bg-ink/55 p-3.5" aria-live="polite">
+          <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-200"><span class="h-2 w-2 animate-pulse rounded-full bg-mint"></span><span id="loading-title">Preparing launch check…</span></div>
+          <ol class="space-y-1.5 pl-4 text-xs text-muted">
+            <li id="step-1">1. Fetching GitHub diff…</li><li id="step-2">2. Auditing live site…</li><li id="step-3">3. Drafting launch assets…</li>
+          </ol>
+        </div>
+        <div id="error-box" class="mt-4 hidden rounded-xl border border-rose-400/30 bg-rose-400/[.07] px-3.5 py-3 text-sm leading-5 text-rose-200" role="alert"></div>
+        <p class="mt-4 text-center text-[11px] text-slate-500">Your inputs are processed for this run only. No account or database.</p>
+      </section>
+
+      <section id="results-placeholder" class="glass flex min-h-[420px] flex-col items-center justify-center rounded-2xl border border-dashed border-line px-7 text-center">
+        <div class="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-ink/70 text-xl text-mint">↗</div>
+        <p class="text-xs font-semibold uppercase tracking-[.16em] text-slate-500">Ready when you are</p>
+        <h2 class="mt-2 text-xl font-semibold">Your launch report lives here.</h2>
+        <p class="mt-2 max-w-md text-sm leading-6 text-muted">Run a check to review SEO, social metadata, and links, then edit and approve the drafts you want to ship.</p>
+      </section>
+
+      <section id="results" class="hidden min-w-0 space-y-5">
+        <article class="glass rounded-2xl border border-line p-5 sm:p-6">
+          <p class="text-xs font-semibold uppercase tracking-[.16em] text-blueglow">What shipped</p>
+          <p id="release-summary" class="mt-2 text-sm leading-6 text-slate-200"></p>
+        </article>
+        <article class="glass rounded-2xl border border-line p-5 sm:p-6">
+          <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div><p class="text-xs font-semibold uppercase tracking-[.16em] text-blueglow">02 / Pre-launch check</p><h2 class="mt-1 text-lg font-semibold">Site health</h2><p id="audit-url" class="mt-1 max-w-xl truncate text-xs text-muted"></p></div>
+            <div id="latency-badge" class="rounded-full border border-line bg-ink/65 px-3 py-1.5 text-xs font-semibold text-slate-200"></div>
+          </div>
+          <div id="audit-summary" class="mb-4 flex flex-wrap gap-2"></div>
+          <div id="issue-list" class="grid gap-2 sm:grid-cols-2"></div>
+          <div id="broken-links-wrap" class="mt-4 hidden border-t border-line pt-4">
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-rose-200">Broken links found</h3>
+            <ul id="broken-links" class="space-y-2"></ul>
+          </div>
+        </article>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><p class="text-xs font-semibold uppercase tracking-[.16em] text-blueglow">03 / Approval desk</p><h2 class="mt-1 text-lg font-semibold">Launch drafts</h2></div>
+          <button id="copy-approved" type="button" class="rounded-lg border border-mint/35 bg-mint/[.07] px-3.5 py-2.5 text-xs font-semibold text-mint transition hover:bg-mint/[.12]">Copy All Approved</button>
+        </div>
+        <nav id="draft-tabs" class="flex gap-2 overflow-x-auto pb-1" aria-label="Launch draft types"></nav>
+        <div id="draft-cards" class="space-y-4"></div>
+      </section>
+    </div>
+    <footer class="mt-10 border-t border-line/70 pt-5 text-center text-[11px] text-slate-600">Human-in-the-loop by design. Review every draft and fix the issues you own before launch.</footer>
+  </main>
+  <script>
+    const form = document.querySelector("#launch-form");
+    const runButton = document.querySelector("#run-button");
+    const loading = document.querySelector("#loading");
+    const errorBox = document.querySelector("#error-box");
+    const steps = ["step-1", "step-2", "step-3"].map(id => document.getElementById(id));
+    const draftMeta = [
+      { id: "linkedin_post", title: "LinkedIn", caption: "Founder post" },
+      { id: "x_thread", title: "X Thread", caption: "3–4 posts" },
+      { id: "changelog_entry", title: "Changelog", caption: "Release note" },
+      { id: "reel_script", title: "30s Video", caption: "Spoken script" }
+    ];
+    let activeDraft = "linkedin_post";
+    let draftValues = {};
+    let approvalState = {};
+
+    const keyField = document.querySelector("#api-key");
+    try { keyField.value = sessionStorage.getItem("launch-gemini-key") || ""; } catch (_) {}
+    keyField.addEventListener("input", () => {
+      try {
+        if (keyField.value) sessionStorage.setItem("launch-gemini-key", keyField.value);
+        else sessionStorage.removeItem("launch-gemini-key");
+      } catch (_) {}
+    });
+
+    document.querySelector("#demo-button").addEventListener("click", () => {
+      document.querySelector("#github-url").value = "https://github.com/tiangolo/fastapi/commit/c4a29bcdd871023468fe414ab6faf7b799aabe45";
+      document.querySelector("#live-url").value = "https://fastapi.tiangolo.com/";
+      document.querySelector("#founder-context").value = "Developer tool for Python teams. Direct, practical, and specific; no launch hype.";
+      document.querySelector("#raw-diff").value = "";
+      errorBox.classList.add("hidden");
+    });
+
+    function setStep(index) {
+      steps.forEach((step, i) => {
+        step.className = i < index ? "text-mint" : i === index ? "font-medium text-slate-200" : "text-muted";
+      });
+      document.querySelector("#loading-title").textContent = index < 3
+        ? ["Fetching GitHub diff…", "Auditing live site…", "Drafting launch assets…"][index]
+        : "Finishing your report…";
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      errorBox.classList.add("hidden");
+      const githubUrl = document.querySelector("#github-url").value.trim();
+      const rawDiff = document.querySelector("#raw-diff").value.trim();
+      if (!githubUrl && !rawDiff) {
+        errorBox.textContent = "Add a GitHub commit/PR URL or paste a raw diff or release notes.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      const payload = {
+        github_url: githubUrl || null,
+        raw_diff: rawDiff || null,
+        live_url: document.querySelector("#live-url").value.trim(),
+        founder_context: document.querySelector("#founder-context").value.trim() || null
+      };
+      runButton.disabled = true;
+      loading.classList.remove("hidden");
+      let stepIndex = 0;
+      setStep(stepIndex);
+      const progressTimer = setInterval(() => { if (stepIndex < 2) setStep(++stepIndex); }, 1300);
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (keyField.value.trim()) headers["X-Gemini-Key"] = keyField.value.trim();
+        const response = await fetch("/api/analyze", { method: "POST", headers, body: JSON.stringify(payload) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `Request failed (${response.status}).`);
+        clearInterval(progressTimer);
+        setStep(3);
+        renderResults(data);
+      } catch (error) {
+        clearInterval(progressTimer);
+        errorBox.textContent = error.message || "The launch check failed. Please try again.";
+        errorBox.classList.remove("hidden");
+      } finally {
+        runButton.disabled = false;
+        loading.classList.add("hidden");
+      }
+    });
+
+    function renderResults(data) {
+      document.querySelector("#results-placeholder").classList.add("hidden");
+      const results = document.querySelector("#results");
+      results.classList.remove("hidden");
+      const audit = data.audit;
+      document.querySelector("#release-summary").textContent = data.drafts.release_summary;
+      document.querySelector("#audit-url").textContent = audit.url;
+      document.querySelector("#latency-badge").textContent = `${audit.latency_ms} ms · HTTP ${audit.status_code}`;
+      const good = audit.issues.filter(item => item.ok).length;
+      document.querySelector("#audit-summary").innerHTML =
+        `<span class="rounded-full border border-mint/25 bg-mint/[.07] px-2.5 py-1 text-xs text-mint">${good} checks passed</span>` +
+        `<span class="rounded-full border border-amber-300/25 bg-amber-300/[.06] px-2.5 py-1 text-xs text-amber-200">${audit.issues.length - good} need review</span>`;
+      document.querySelector("#issue-list").replaceChildren();
+      audit.issues.forEach(item => {
+        const row = document.createElement("label");
+        row.className = "check-row flex cursor-pointer items-start gap-2.5 rounded-lg border border-line/80 bg-ink/35 p-3 transition hover:border-slate-600";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "mt-0.5 h-4 w-4 shrink-0 accent-emerald-400";
+        checkbox.setAttribute("aria-label", `Mark ${item.label} as fixed`);
+        const copy = document.createElement("span");
+        copy.className = "min-w-0";
+        const title = document.createElement("span");
+        title.className = `block text-xs font-semibold ${item.ok ? "text-mint" : "text-slate-200"}`;
+        title.textContent = `${item.ok ? "✓" : "!"} ${item.label}`;
+        const detail = document.createElement("span");
+        detail.className = "mt-1 block text-[11px] leading-4 text-muted";
+        detail.textContent = item.detail;
+        copy.append(title, detail);
+        row.append(checkbox, copy);
+        document.querySelector("#issue-list").append(row);
+      });
+      const brokenWrap = document.querySelector("#broken-links-wrap");
+      const brokenList = document.querySelector("#broken-links");
+      brokenList.replaceChildren();
+      brokenWrap.classList.toggle("hidden", !audit.broken_links.length);
+      audit.broken_links.forEach(link => {
+        const item = document.createElement("li");
+        item.className = "flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink/50 px-3 py-2 text-xs";
+        const label = document.createElement("label");
+        label.className = "flex min-w-0 flex-1 cursor-pointer items-start gap-2";
+        const fixed = document.createElement("input");
+        fixed.type = "checkbox";
+        fixed.className = "mt-0.5 h-4 w-4 shrink-0 accent-emerald-400";
+        fixed.setAttribute("aria-label", `Mark broken link fixed: ${link.url}`);
+        const url = document.createElement("span");
+        url.className = "break-all text-slate-300";
+        url.textContent = link.url;
+        const status = document.createElement("span");
+        status.className = "rounded bg-rose-400/10 px-2 py-1 font-mono text-rose-200";
+        status.textContent = link.status ? `HTTP ${link.status}` : "UNREACHABLE";
+        label.append(fixed, url);
+        item.append(label, status);
+        brokenList.append(item);
+      });
+
+      draftValues = {
+        linkedin_post: data.drafts.linkedin_post,
+        x_thread: data.drafts.x_thread.join("\n\n"),
+        changelog_entry: data.drafts.changelog_entry,
+        reel_script: data.drafts.reel_script
+      };
+      approvalState = Object.fromEntries(draftMeta.map(draft => [draft.id, false]));
+      renderTabs();
+      renderDraftCard();
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderTabs() {
+      const tabs = document.querySelector("#draft-tabs");
+      tabs.replaceChildren();
+      draftMeta.forEach(draft => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.draft = draft.id;
+        button.setAttribute("aria-selected", String(activeDraft === draft.id));
+        button.className = "tab-button rounded-lg border border-line px-3 py-2 text-left text-xs text-muted transition hover:border-slate-500";
+        button.innerHTML = `<span class="block whitespace-nowrap font-semibold">${draft.title}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] opacity-70">${draft.caption}</span>`;
+        button.addEventListener("click", () => {
+          activeDraft = draft.id;
+          renderTabs();
+          renderDraftCard();
+        });
+        tabs.append(button);
+      });
+    }
+
+    function renderDraftCard() {
+      const draft = draftMeta.find(item => item.id === activeDraft);
+      const card = document.createElement("article");
+      card.className = `draft-card glass rounded-2xl border border-line p-4 sm:p-5 ${approvalState[draft.id] ? "approved" : ""}`;
+      const header = document.createElement("div");
+      header.className = "mb-3 flex flex-wrap items-center justify-between gap-3";
+      const titleWrap = document.createElement("div");
+      titleWrap.innerHTML = `<h3 class="text-sm font-semibold">${draft.title}</h3><p class="mt-0.5 text-xs text-muted">${draft.caption} · editable before approval</p>`;
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.className = "rounded-lg border border-line px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white";
+      copyButton.textContent = "Copy";
+      const approvalLabel = document.createElement("label");
+      approvalLabel.className = "flex w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-ink/50 px-3 py-2.5 text-xs font-semibold text-slate-200 sm:ml-auto sm:w-auto";
+      const approval = document.createElement("input");
+      approval.type = "checkbox";
+      approval.checked = approvalState[draft.id];
+      approval.className = "h-4 w-4 accent-emerald-400";
+      approvalLabel.append(approval, document.createTextNode("Approved to Ship"));
+      header.append(titleWrap, copyButton, approvalLabel);
+      const textarea = document.createElement("textarea");
+      textarea.value = draftValues[draft.id];
+      textarea.rows = draft.id === "linkedin_post" ? 9 : 7;
+      textarea.className = "w-full rounded-xl border border-line bg-ink/70 p-3.5 text-sm leading-6 text-slate-100";
+      textarea.setAttribute("aria-label", `${draft.title} draft`);
+      const footer = document.createElement("div");
+      footer.className = "mt-2 flex items-center justify-between text-[11px] text-muted";
+      const count = document.createElement("span");
+      const chars = document.createElement("span");
+      const updateCount = () => {
+        draftValues[draft.id] = textarea.value;
+        count.textContent = `${textarea.value.length.toLocaleString()} characters`;
+        chars.textContent = draft.id === "x_thread" ? "Each post should stay under 280 characters" : "Draft is editable";
+      };
+      updateCount();
+      textarea.addEventListener("input", updateCount);
+      footer.append(count, chars);
+      approval.addEventListener("change", () => {
+        approvalState[draft.id] = approval.checked;
+        card.classList.toggle("approved", approval.checked);
+      });
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(textarea.value);
+          copyButton.textContent = "Copied!";
+          setTimeout(() => { copyButton.textContent = "Copy"; }, 1400);
+        } catch (_) {
+          textarea.focus();
+          textarea.select();
+          document.execCommand("copy");
+          copyButton.textContent = "Copied!";
+          setTimeout(() => { copyButton.textContent = "Copy"; }, 1400);
+        }
+      });
+      card.append(header, textarea, footer);
+      document.querySelector("#draft-cards").replaceChildren(card);
+    }
+
+    document.querySelector("#copy-approved").addEventListener("click", async event => {
+      const approved = draftMeta.filter(draft => approvalState[draft.id]);
+      const button = event.currentTarget;
+      if (!approved.length) {
+        button.textContent = "Approve a draft first";
+        setTimeout(() => { button.textContent = "Copy All Approved"; }, 1500);
+        return;
+      }
+      const text = approved.map(draft => `## ${draft.title}\n${draftValues[draft.id]}`).join("\n\n---\n\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied!";
+      } catch (_) {
+        const temporary = document.createElement("textarea");
+        temporary.value = text;
+        document.body.append(temporary);
+        temporary.select();
+        document.execCommand("copy");
+        temporary.remove();
+        button.textContent = "Copied!";
+      }
+      setTimeout(() => { button.textContent = "Copy All Approved"; }, 1500);
+    });
+  </script>
+</body>
+</html>
